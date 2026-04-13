@@ -1,0 +1,227 @@
+openapi: 3.0.3
+info:
+  title: Credit Service API
+  description: API for managing direct loans (PrÃ©stamos Personales y Empresariales).
+  version: 1.1.1
+servers:
+  - url: http://localhost:8082/api/v1
+    description: Local development server
+tags:
+  - name: Credits
+    description: Operations for direct loans
+paths:
+  /credits:
+    get:
+      tags:
+        - Credits
+      summary: Find all credits
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Credit'
+        '500':
+          description: Internal server error
+    post:
+      tags:
+        - Credits
+      summary: Create a new credit (loan)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreditRequest'
+      responses:
+        '201':
+          description: Credit created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Credit'
+        '400':
+          description: Invalid input data
+        '404':
+          description: Customer not found
+        '409':
+          description: Conflict - Rule violation (e.g., Personal customer already has a credit)
+
+  /credits/{id}:
+    get:
+      tags:
+        - Credits
+      summary: Find a credit by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Credit'
+        '404':
+          description: Credit not found
+    put:
+      tags:
+        - Credits
+      summary: Update a credit
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreditRequest'
+      responses:
+        '200':
+          description: Credit updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Credit'
+        '400':
+          description: Invalid input data
+        '404':
+          description: Credit not found
+    delete:
+      tags:
+        - Credits
+      summary: Delete a credit
+      description: Can only be deleted if the outstanding balance is 0.0 (fully paid).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Credit deleted successfully
+        '404':
+          description: Credit not found
+        '409':
+          description: Conflict - Cannot delete a credit with debt
+
+  /credits/{id}/balance:
+    patch:
+      tags:
+        - Credits
+      summary: Update outstanding balance
+      description: Called by Transaction Service to register a payment.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BalanceUpdateRequest'
+      responses:
+        '200':
+          description: Balance updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Credit'
+        '400':
+          description: Invalid input or amount
+        '404':
+          description: Credit not found
+        '409':
+          description: Conflict - Payment amount exceeds outstanding balance
+
+  /credits/customer/{customerId}:
+    get:
+      tags:
+        - Credits
+      summary: Find credits by Customer ID
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful operation. Returns [] if no credits exist.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Credit'
+        '404':
+          description: Customer ID not found in Customer Service
+
+components:
+  schemas:
+    Credit:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "60d5ec49f1b2c86724353888"
+        customerId:
+          type: string
+          example: "60d5ec49f1b2c86724353456"
+        customerType:
+          $ref: '#/components/schemas/CustomerType'
+        amount:
+          type: number
+          format: float
+          example: 5000.00
+        outstandingBalance:
+          type: number
+          format: float
+          example: 4500.00
+
+    CreditRequest:
+      type: object
+      required:
+        - customerId
+        - customerType
+        - amount
+      properties:
+        customerId:
+          type: string
+          example: "60d5ec49f1b2c86724353456"
+        customerType:
+          $ref: '#/components/schemas/CustomerType'
+        amount:
+          type: number
+          format: float
+          example: 5000.00
+
+    BalanceUpdateRequest:
+      type: object
+      required:
+        - amount
+      properties:
+        amount:
+          type: number
+          format: float
+          example: 150.00
+
+    CustomerType:
+      type: string
+      enum:
+        - PERSONAL
+        - BUSINESS
